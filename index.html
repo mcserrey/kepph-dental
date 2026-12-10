@@ -360,6 +360,21 @@
   .dd-step-name-labo{color:#5B3FB8;}
   .dd-step-dt{font-size:12px;color:var(--ink-soft);}
   .dd-step-note{font-size:11.5px;color:var(--ink-dim);margin-top:3px;}
+  .dd-step-by{font-size:11px;color:var(--primary-dark);margin-top:3px;font-weight:600;}
+  .dd-step-by .ed{color:var(--ink-dim);font-weight:500;}
+  /* Who-are-you popup (after Log in) */
+  #whoOverlay{position:fixed;inset:0;background:rgba(6,30,72,.78);backdrop-filter:blur(6px);z-index:100000;display:flex;align-items:center;justify-content:center;padding:18px;}
+  #whoOverlay .who-box{background:#fff;border-radius:20px;padding:24px 20px 20px;width:100%;max-width:400px;max-height:90vh;overflow:auto;box-shadow:0 25px 50px -12px rgba(0,0,0,.45);text-align:center;}
+  .who-list{display:flex;flex-direction:column;gap:8px;margin:14px 0 4px;}
+  .who-item{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:8px 12px;border:2px solid var(--border);border-radius:14px;background:#fff;cursor:pointer;transition:.15s;font:inherit;}
+  .who-item:hover,.who-item:focus{border-color:var(--primary);background:var(--primary-softer);outline:none;}
+  .who-ph{width:46px;height:46px;border-radius:50%;overflow:hidden;background:var(--primary-soft);color:var(--primary-dark);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .who-ph img{width:100%;height:100%;object-fit:cover;object-position:center top;}
+  .who-ph svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  .who-nm{font-size:14px;font-weight:700;color:var(--ink);line-height:1.4;}
+  .who-rl{font-size:11.5px;color:var(--ink-dim);line-height:1.4;}
+  .who-other{display:flex;gap:8px;margin-top:10px;}
+  .who-other input{flex:1;min-width:0;padding:9px 10px;border:2px solid var(--border);border-radius:10px;font-size:14px;letter-spacing:0;margin:0;}
   .dd-step-del{width:22px;height:22px;flex-shrink:0;border-radius:50%;border:none;background:var(--coral-soft);color:var(--coral-dark);cursor:pointer;font-size:11px;margin-top:5px;}
   .dd-step-del:hover{background:#f0b8b1;}
   .dd-step-actions{display:flex;gap:6px;flex-shrink:0;}
@@ -2621,9 +2636,23 @@ body .appt-row.sch-card{text-align:center;}
         <button type="button" class="btn btn-sm btn-ghost kh opt-tab" onclick="switchSettingTab('diagnosis', this)">Diagnosis</button>
         <button type="button" class="btn btn-sm btn-ghost kh opt-tab" onclick="switchSettingTab('procedure', this)">Procedures</button>
         <button type="button" class="btn btn-sm btn-ghost kh opt-tab" onclick="switchSettingTab('regcard', this)">Registration Card</button>
+        <button type="button" class="btn btn-sm btn-ghost kh opt-tab" onclick="switchSettingTab('user', this)">👤 User</button>
       </div>
 
-      <div style="display: flex; gap: 8px; margin-bottom: 14px;">
+      <div id="userPanel" class="hidden" style="padding:4px 2px 10px;">
+      <div class="field" style="margin-bottom:16px;">
+        <div class="k" style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--ink-dim);margin-bottom:5px;">👤 User</div>
+        <div id="s_userCur" class="kh" style="font-size:13.5px;font-weight:700;color:var(--ink);margin-bottom:8px;"></div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <button type="button" class="btn btn-outline btn-sm kh" id="s_userSwitch">🔄 ដូរ User</button>
+          <button type="button" class="btn btn-outline btn-sm kh" id="s_userEdit">✏️ កែឈ្មោះ</button>
+          <button type="button" class="btn btn-outline btn-sm kh" id="s_userPwd">🔑 ដូរ Password</button>
+        </div>
+        <div id="s_userMsg" class="kh" style="font-size:12px;min-height:16px;margin-top:6px;"></div>
+      </div>
+      </div>
+
+      <div id="optAddRow" style="display: flex; gap: 8px; margin-bottom: 14px;">
         <input type="text" id="newOptionInput" class="kh" placeholder="បញ្ចូលឈ្មោះថ្មី..." style="flex: 1; padding: 8px 12px; border: 1.5px solid var(--border); border-radius: 8px; outline:none;">
         <label class="kh" style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;" title="ក្រុម / ប្រភេទ (Highlight)"><input type="checkbox" id="newOptionIsGroup"> 🔖 ក្រុម</label>
         <button type="button" class="btn btn-primary kh" onclick="addNewCustomOption()">＋ បន្ថែម</button>
@@ -3022,8 +3051,12 @@ document.querySelectorAll('img.clinic-logo').forEach(img => { img.src = CLINIC_L
    ========================================================== */
 const VALID_PINS = ["230101", "231010"];
 
+const PIN_KEY = 'dental_app_pin_v1';   // custom PIN set from Setting > User (this device only)
+function getCustomPin(){ try{ return localStorage.getItem(PIN_KEY) || ''; }catch(e){ return ''; } }
 function isValidPin(pin) {
-  return VALID_PINS.includes(String(pin).trim());
+  const p = String(pin).trim();
+  const c = getCustomPin();
+  return c ? p === c : VALID_PINS.includes(p);
 }
 
 // គ្រប់គ្រង Lock Screen ពេលបើកកម្មវិធី
@@ -3037,6 +3070,7 @@ function checkAppUnlock() {
     document.body.classList.remove('lock-preview');
     appLockOverlay.classList.add('hidden');
     sessionStorage.setItem('dental_app_unlocked', 'true');
+    showWhoPopup();
   } else {
     appLockError.textContent = '⚠️ លេខកូដ PIN មិនត្រឹមត្រូវទេ!';
     appLockInput.value = '';
@@ -3262,7 +3296,19 @@ function optionsHtml(key){
   return html;
 }
 
+function showUserTab(on){
+  ['optAddRow','optionsListContainer','listsSyncStatus'].forEach(id=>{ const el = document.getElementById(id); if(el) el.style.display = on ? 'none' : ''; });
+  document.getElementById('userPanel').classList.toggle('hidden', !on);
+  if(on) renderUserSettings();
+}
 function switchSettingTab(tabKey, btnElement) {
+  if(tabKey === 'user'){
+    document.querySelectorAll('.opt-tab').forEach(b => { b.className = 'btn btn-sm btn-ghost kh opt-tab'; });
+    btnElement.className = 'btn btn-sm btn-primary kh opt-tab';
+    showUserTab(true);
+    return;
+  }
+  showUserTab(false);
   currentSettingTab = tabKey;
   document.querySelectorAll('.opt-tab').forEach(b => {
     b.className = 'btn btn-sm btn-ghost kh opt-tab';
@@ -3444,6 +3490,7 @@ document.getElementById('listsSettingBtn').addEventListener('click', () => {
   const tabs = document.querySelectorAll('.opt-tab');
   const order = ['treatment', 'diagnosis', 'procedure', 'regcard'];
   tabs.forEach((b, i) => { b.className = 'btn btn-sm kh opt-tab ' + (order[i] === currentSettingTab ? 'btn-primary' : 'btn-ghost'); });
+  showUserTab(false);
   renderOptionsList();
   document.getElementById('listsSettingOverlay').classList.remove('hidden');
   try{ fetchListTabs(true); }catch(e){}
@@ -5743,6 +5790,7 @@ function renderDoDetailBody(r){
       <div class="dd-step-info">
         <span class="dd-step-name kh ${nameCls}">${esc(st.name)}</span> - <span class="mono dd-step-dt">${st.datetime ? formatDateDisplay(st.datetime) : '—'}</span>
         ${st.note ? `<div class="dd-step-note kh">${esc(st.note)}</div>` : ''}
+        ${st.by ? `<div class="dd-step-by kh">👤 អ្នកបំពេញ: ${esc(st.by)}${st.editedBy ? ` <span class="ed">· កែដោយ: ${esc(st.editedBy)}</span>` : ''}</div>` : ''}
       </div>
       <div class="dd-step-actions">
         <button type="button" class="dd-step-edit" data-step-id="${esc(st.id)}" title="កែជំហាននេះ (PIN)" aria-label="កែជំហាននេះ">✎</button>
@@ -5863,6 +5911,7 @@ function updateStep(id, stepId, patch){
   const st = steps.find(s => s.id === stepId);
   if(!st) return null;
   Object.assign(st, patch);
+  { const me = stepBy(); if(me){ if(!st.by) st.by = me; else if(st.by !== me) st.editedBy = me; else delete st.editedBy; } }
   if(patch && Object.prototype.hasOwnProperty.call(patch, 'datetime')) steps.splice(0, steps.length, ...sortStepsChrono(steps));   // date changed → re-order
   allRecords[idx].steps = JSON.stringify(steps);
   allRecords[idx].doing = steps[0].name;
@@ -5949,7 +5998,7 @@ function addStep(id){
   const dt = document.getElementById('ddNewStepDT').value;
   const note = document.getElementById('ddNewStepNote').value.trim();
   const steps = stepsArray(allRecords[idx]);
-  const newStep = { id: genStepId(), name: procSel, datetime: dt ? formatDateDisplay(dt) : '', note };
+  const newStep = { id: genStepId(), name: procSel, datetime: dt ? formatDateDisplay(dt) : '', note, by: stepBy() };
   steps.push(newStep);
   steps.splice(0, steps.length, ...sortStepsChrono(steps));   // newest by date + time goes last
   allRecords[idx].steps = JSON.stringify(steps);
@@ -6818,7 +6867,7 @@ async function saveRecord(){
     // above, an edit keeps whatever steps were already recorded (added/removed only via that panel)
     steps: wasEditing && editingOriginalRecord && editingOriginalRecord.steps
       ? editingOriginalRecord.steps
-      : JSON.stringify([{ id: genStepId(), name: doingVal, datetime: doingDateTimeVal ? formatDateDisplay(doingDateTimeVal) : '', note: '' }])
+      : JSON.stringify([{ id: genStepId(), name: doingVal, datetime: doingDateTimeVal ? formatDateDisplay(doingDateTimeVal) : '', note: '', by: stepBy() }])
   };
   rec.status = recomputeStatusFromSteps(rec);   // Status always follows the Step / Procedure list, never set separately
 
@@ -7028,6 +7077,7 @@ function openSettings(){
   document.getElementById('s_phone').value = clinicInfo.phone;
   document.getElementById('s_webappurl').value = webAppUrl;
   autoMorningFillUi();
+  try{ renderUserSettings(); }catch(e){}
   document.getElementById('settingsOverlay').classList.remove('hidden');
   try{ fetchSettings(true); }catch(e){}
 }
@@ -9535,7 +9585,7 @@ let lastActivitySaved = 0;
 function isAppLocked(){ return !appLockOverlay.classList.contains('hidden'); }
 
 function lockApp(auto){
-  try{ sessionStorage.removeItem('dental_app_unlocked'); }catch(e){}
+  try{ sessionStorage.removeItem('dental_app_unlocked'); sessionStorage.removeItem(USER_KEY); }catch(e){}
   const wasStudyOnly = document.body.classList.contains('lock-preview');
   document.body.classList.remove('lock-preview');
   if(wasStudyOnly){ try{ sessionStorage.setItem(PAGE_KEY, 'dashboard'); }catch(e){} showPage('dashboard'); }
@@ -11035,6 +11085,114 @@ function pushOrgChart(id){
   });
 }
 
+/* ==========================================================
+   WHO-ARE-YOU popup — shown right after Log in. Lists the people from the
+   Organization structure (រចនាសម្ព័ន្ធ); the chosen name is stamped on every Step
+   that person fills in (អ្នកបំពេញ).
+   ========================================================== */
+const USER_KEY = 'dental_app_user';
+function getCurrentUser(){
+  try{ const u = JSON.parse(sessionStorage.getItem(USER_KEY)); if(u && u.name) return u; }catch(e){}
+  return null;
+}
+function stepBy(){ const u = getCurrentUser(); return u ? u.name : ''; }
+function setCurrentUser(u){
+  try{ sessionStorage.setItem(USER_KEY, JSON.stringify(u)); }catch(e){}
+  const ov = document.getElementById('whoOverlay'); if(ov) ov.remove();
+}
+function showWhoPopup(){
+  if(document.getElementById('whoOverlay')) return;
+  const ov = document.createElement('div');
+  ov.id = 'whoOverlay';
+  ov.innerHTML = `<div class="who-box">
+      <div class="kh" style="font-size:16px;font-weight:700;color:var(--ink);">👤 សូមជ្រើសរើសអ្នកចូលប្រព័ន្ធ / Log in as</div>
+      <div class="kh" style="font-size:12px;color:var(--ink-dim);margin-top:4px;">ជ្រើសរើសឈ្មោះ ដើម្បីកត់ត្រាជាអ្នកបំពេញនៅ Step នីមួយៗ</div>
+      <div class="who-list" id="whoList"></div>
+    </div>`;
+  document.body.appendChild(ov);
+  const list = ov.querySelector('#whoList');
+  const render = () => {
+    const items = ORG_IDS.filter(id => orgData[id] && orgData[id].name).map(id => {
+      const it = orgData[id];
+      const src = it.photo ? orgPhotoSrc(it.photo) : '';
+      return { id, name: it.name, role: ORG_ROLES[id] || it.role || 'សមាជិកក្រុម', src };
+    });
+    list.innerHTML = items.length ? '' : '<div class="kh" style="font-size:12.5px;color:var(--ink-dim);padding:10px;">កំពុងទាញបញ្ជីរចនាសម្ព័ន្ធ... / មិនទាន់មានឈ្មោះ</div>';
+    items.forEach(m => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'who-item';
+      b.innerHTML = `<span class="who-ph">${m.src ? `<img src="${esc(m.src)}" alt="" onerror="orgPhotoFallback(this)">` : ORG_PLACEHOLDER_SVG}</span>
+        <span><div class="who-nm kh">${esc(m.name)}</div><div class="who-rl kh">${esc(m.role)}</div></span>`;
+      b.addEventListener('click', () => setCurrentUser({ id: m.id, name: m.name, role: m.role }));
+      list.appendChild(b);
+    });
+  };
+  render();
+  try{ Promise.resolve(fetchOrgChart(true)).then(() => { if(document.getElementById('whoOverlay')) render(); }); }catch(e){}
+  setTimeout(() => { if(document.getElementById('whoOverlay')) render(); }, 2500);
+}
+
+/* ---------- Setting > User : switch user, edit name, change password ---------- */
+function userMsg(t, ok){ const el = document.getElementById('s_userMsg'); if(el){ el.textContent = t || ''; el.style.color = ok ? 'var(--primary-dark)' : 'var(--coral)'; } }
+function renderUserSettings(){
+  const u = getCurrentUser();
+  const el = document.getElementById('s_userCur');
+  if(el) el.textContent = u ? ('👤 ' + u.name + (u.role ? ' · ' + u.role : '')) : 'មិនទាន់ជ្រើស User';
+  userMsg('');
+}
+function userDialog(title, fields, onOk){
+  const ov = document.createElement('div');
+  ov.className = 'overlay'; ov.style.zIndex = '1300';
+  ov.innerHTML = `<div class="modal narrow" style="max-width:360px;"><div class="modal-body" style="padding:22px;">
+    <div class="kh" style="font-size:14px;font-weight:700;margin-bottom:10px;">${title}</div>
+    ${fields.map((f,i)=>`<input id="ud${i}" type="${f.type||'text'}" class="kh" ${f.type==='password'?'inputmode="numeric" maxlength="8"':''} placeholder="${f.ph}" value="${esc(f.val||'')}" style="width:100%;padding:9px 10px;border:1px solid var(--border);border-radius:8px;font-size:14px;margin-bottom:8px;">`).join('')}
+    <div id="udErr" class="kh" style="color:var(--coral);font-size:12px;min-height:16px;"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;">
+      <button class="btn btn-outline kh" id="udCancel">បោះបង់</button>
+      <button class="btn btn-primary kh" id="udOk">រក្សាទុក</button>
+    </div></div></div>`;
+  document.body.appendChild(ov);
+  const close = () => ov.remove();
+  const vals = () => fields.map((f,i)=> ov.querySelector('#ud'+i).value.trim());
+  ov.querySelector('#udCancel').addEventListener('click', close);
+  ov.querySelector('#udOk').addEventListener('click', () => {
+    const err = onOk(vals());
+    if(err){ ov.querySelector('#udErr').textContent = err; } else close();
+  });
+  ov.addEventListener('keydown', e => { if(e.key === 'Enter') ov.querySelector('#udOk').click(); });
+  ov.querySelector('#ud0').focus();
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('#s_userSwitch,#s_userEdit,#s_userPwd');
+  if(!t) return;
+  if(t.id === 's_userSwitch'){
+    showWhoPopup();
+    const iv = setInterval(()=>{ if(!document.getElementById('whoOverlay')){ clearInterval(iv); renderUserSettings(); userMsg('✓ បានដូរ User', true); } }, 400);
+  } else if(t.id === 's_userEdit'){
+    const u = getCurrentUser();
+    if(!u){ userMsg('សូមជ្រើស User ជាមុនសិន'); return; }
+    userDialog('✏️ កែឈ្មោះ User', [{ph:'ឈ្មោះ / Name', val:u.name}], ([n]) => {
+      n = n.replace(/\s+/g,' ');
+      if(!n) return 'សូមបញ្ចូលឈ្មោះ';
+      if(u.id && orgData[u.id]){ orgData[u.id].name = n; orgSave(); renderOrgChart(); try{ pushOrgChart(u.id); }catch(e){} }
+      try{ sessionStorage.setItem(USER_KEY, JSON.stringify({...u, name:n})); }catch(e){}
+      renderUserSettings(); userMsg('✓ បានកែឈ្មោះ', true);
+    });
+  } else {
+    userDialog('🔑 ដូរ Password (PIN)', [
+      {ph:'Password បច្ចុប្បន្ន', type:'password'},
+      {ph:'Password ថ្មី (៤–៨ ខ្ទង់/តួ)', type:'password'},
+      {ph:'បញ្ជាក់ Password ថ្មី', type:'password'}
+    ], ([cur, nw, cf]) => {
+      if(!isValidPin(cur)) return '⚠️ Password បច្ចុប្បន្នមិនត្រឹមត្រូវ';
+      if(nw.length < 4 || nw.length > 8) return '⚠️ Password ថ្មីត្រូវមាន ៤–៨ តួ';
+      if(nw !== cf) return '⚠️ ការបញ្ជាក់មិនដូចគ្នា';
+      try{ localStorage.setItem(PIN_KEY, nw); }catch(e){ return '⚠️ រក្សាទុកមិនបាន'; }
+      userMsg('✓ បានដូរ Password (ប្រើលើឧបករណ៍នេះ)', true);
+    });
+  }
+});
+
 /* ---------- password gate (reuses the app's own PIN) ---------- */
 function promptForPin(message, onSuccess){
   const ov = document.createElement('div');
@@ -12272,6 +12430,7 @@ loadLocalRecords();
 flushPendingQueue();
 fetchFromSheet(true);
 fetchInventory(true);
+if(appLockOverlay.classList.contains('hidden') && !document.body.classList.contains('lock-preview') && !getCurrentUser()) showWhoPopup();
 </script>
 </body>
 </html>
