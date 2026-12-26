@@ -4359,6 +4359,7 @@ async function flushPendingQueue(){
 
 let pushToSheetSeq = 0;
 function pushToSheet(action, data){
+  trackUnconfirmed(action, data);
   const payload = { action, data, timestamp: Date.now(), _qid: Date.now() + '_' + (++pushToSheetSeq) };
   const queue = getPendingQueue();
   queue.push(payload);
@@ -4367,6 +4368,32 @@ function pushToSheet(action, data){
 }
 
 window.addEventListener('online', flushPendingQueue);
+
+/* Records added on this device that the Sheet has not returned yet.
+   POST uses no-cors, so a failed save is invisible: keep them until the Sheet confirms. */
+const UNCONFIRMED_KEY = 'kep_dental_unconfirmed_v1';
+function getUnconfirmed(){
+  try{ return JSON.parse(localStorage.getItem(UNCONFIRMED_KEY)) || []; }catch(e){ return []; }
+}
+function setUnconfirmed(list){
+  try{ localStorage.setItem(UNCONFIRMED_KEY, JSON.stringify(list)); }catch(e){}
+}
+function trackUnconfirmed(action, data){
+  if(!data) return;
+  const list = getUnconfirmed();
+  const name = v => cleanStr(v || '').toLowerCase();
+  if(action === 'addRecord'){
+    // a new entry for a previously deleted name must be visible again
+    if(deletedIdentifiers.delete(name(data.name))) saveDeletedIdentifiers();
+    setUnconfirmed(list.concat({...data, _id: data.code}));
+  } else if(action === 'updateRecord'){
+    setUnconfirmed(list.map(r => r.code === data.code ? {...r, ...data} : r));
+  } else if(action === 'deleteRecord'){
+    setUnconfirmed(list.filter(r => r.code !== data.code));
+  } else if(action === 'deletePatient'){
+    setUnconfirmed(list.filter(r => name(r.name) !== name(data.name)));
+  }
+}
 
 async function fetchFromSheet(isSilent = false){
   if(!webAppUrl) return;
@@ -4436,6 +4463,11 @@ async function fetchFromSheet(isSilent = false){
                !deletedIdentifiers.has(itemKey);
       });
       
+      const onSheet = new Set(mapped.map(r => r.code));
+      const missing = getUnconfirmed().filter(r => !onSheet.has(r.code));
+      setUnconfirmed(missing);
+      allRecords = missing.concat(allRecords);
+
       saveLocalRecords();
       renderAll();
       badge.textContent = '✓ Sync ជោគជ័យ';
@@ -5528,7 +5560,7 @@ function renderList(){
   const _tStart = startOfToday.getTime(), _tEnd = _tStart + 86400000;
   patients.forEach(p=>{
     let todayAct = 0, lastAct = 0;
-    p.list.forEach(r => recordActivityDates(r).forEach(d => {
+    p.list.forEach(r => recordActivityDates(r).concat(parseAnyDate(r.timestamp) || []).forEach(d => {
       const t = d.getTime();
       if(t >= _tEnd) return;               // future appointments don't count as activity yet
       if(t > lastAct) lastAct = t;
